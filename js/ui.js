@@ -35,7 +35,7 @@ document.getElementById("hardreset").onclick = function () {
 };
 
 document.getElementById("export").onclick = function () {
-  document.getElementById("savebox").value = encodeSave({ v: voidAmt.toString(), k: quarks.toString(), a: atoms.toString(), ar: atomResets, l: lv[0], m: lv[1], n: lv[2], o: lv[3], p: lv[4], q: lv[5], r: lv[6], s: lv[7], t: lv[8], u: lv[9], w: lv[10], x: lv[11], y: lv[12], z: lv[13], aa: lv[14], ab: lv[15], ac: lv[16], ad: lv[17], ae: lv[18], c: quarkUpg, b7: keptBase7, b8: keptBase8, rc: resetCount, ch: achs, eb: elemBought, mr: maxReset, ca: chalActive, ci: chalIdx, cd: chalDone, cr: chalReward, hb: hBonus, il: infLvl, i2: inf2Lvl, rd: red.toString(), gr: green.toString(), bl: blue.toString(), tp: ttparts.toString(), tm: timeBought, cdst: cosmicDust.toString(), sb: spaceB, sl: spaceLvl, cm: comets.toString(), cu: cometUpg, sn: supernova.toString(), snT: snTotal.toString(), snm: snMilestones, snu: snUpg, cl: sane(clicks).toString(), cll: clickerLvl, clk: perks, clv: perkLvl, clu: clickUpgLvl, mo: sane(money).toString(), ty: tyUpgs, mu: matUpgs, ma: sane(matter).toString(), am: sane(antimatter).toString(), mds: matterDims.map(function (x) { return x.toString(); }), ads: antimatterDims.map(function (x) { return x.toString(); }), msi: matSide, d9: dim9count, le: sane(legacyEnergy).toString(), lg: legacyUpgs, u20: upg20Bought, eg: engineCount, scu: cdUpg, cny: sane(candy).toString(), lc: lastCandy, cul: candyUpgLvl, c2: candyUpgLvl2, c3: candyUpgLvl3, c4: candyUpgLvl4, c6: candyUpgLvl6, pkn: sane(pumpkin).toString(), pu: pumpUpg, hv: sane(harvPts).toString(), lhv: lastHarv, hu: harvUpg });
+  document.getElementById("savebox").value = encodeSave({ v: voidAmt.toString(), k: quarks.toString(), a: atoms.toString(), ar: atomResets, l: lv[0], m: lv[1], n: lv[2], o: lv[3], p: lv[4], q: lv[5], r: lv[6], s: lv[7], t: lv[8], u: lv[9], w: lv[10], x: lv[11], y: lv[12], z: lv[13], aa: lv[14], ab: lv[15], ac: lv[16], ad: lv[17], ae: lv[18], c: quarkUpg, b7: keptBase7, b8: keptBase8, rc: resetCount, ch: achs, eb: elemBought, mr: maxReset, ca: chalActive, ci: chalIdx, cd: chalDone, cr: chalReward, hb: hBonus, il: infLvl, i2: inf2Lvl, rd: red.toString(), gr: green.toString(), bl: blue.toString(), cy: cyan.toString(), mg: magenta.toString(), yl: yellow.toString(), or: orange.toString(), tp: ttparts.toString(), tm: timeBought, cdst: cosmicDust.toString(), sb: spaceB, sl: spaceLvl, cm: comets.toString(), cu: cometUpg, sn: supernova.toString(), snT: snTotal.toString(), snm: snMilestones, snu: snUpg, cl: sane(clicks).toString(), cll: clickerLvl, clk: perks, clv: perkLvl, clu: clickUpgLvl, mo: sane(money).toString(), ty: tyUpgs, mu: matUpgs, ma: sane(matter).toString(), am: sane(antimatter).toString(), mds: matterDims.map(function (x) { return x.toString(); }), ads: antimatterDims.map(function (x) { return x.toString(); }), msi: matSide, d9: dim9count, le: sane(legacyEnergy).toString(), mle: sane(megaLegacyEnergy).toString(), frt: fruitSaveData(), lg: legacyUpgs, u20: upg20Bought, eg: engineCount, scu: cdUpg, cny: sane(candy).toString(), lc: lastCandy, cul: candyUpgLvl, c2: candyUpgLvl2, c3: candyUpgLvl3, c4: candyUpgLvl4, c6: candyUpgLvl6, pkn: sane(pumpkin).toString(), pu: pumpUpg, hv: sane(harvPts).toString(), lhv: lastHarv, hu: harvUpg });
   document.getElementById("savepop-title").textContent = "Your save (copy this):";
   document.getElementById("savepopup").style.display = "";
   var box = document.getElementById("savebox");
@@ -89,12 +89,17 @@ document.getElementById("savepop-ok").onclick = function () {
     keptBase8 = d.b8 || 0;
     resetCount = d.rc || 0;
     infLvl = d.il || 0;
-    inf2Lvl = d.i2 || 0;
+    inf2Lvl = Math.min(d.i2 || 0, INF2_MAX_LEVEL);
     hBonus = !!d.hb;
     red = d.rd !== undefined ? sane(new ExpantaNum(d.rd)) : new ExpantaNum(1);
     green = d.gr !== undefined ? sane(new ExpantaNum(d.gr)) : new ExpantaNum(1);
     blue = d.bl !== undefined ? sane(new ExpantaNum(d.bl)) : new ExpantaNum(1);
+    cyan = d.cy !== undefined ? sane(new ExpantaNum(d.cy)) : new ExpantaNum(1);
+    magenta = d.mg !== undefined ? sane(new ExpantaNum(d.mg)) : new ExpantaNum(1);
+    yellow = d.yl !== undefined ? sane(new ExpantaNum(d.yl)) : new ExpantaNum(1);
+    orange = d.or !== undefined ? sane(new ExpantaNum(d.or)) : new ExpantaNum(1);
     ttparts = d.tp !== undefined ? sane(new ExpantaNum(d.tp)) : new ExpantaNum(0);
+    if (ttparts.gt(TT_PARTS_MAX)) ttparts = TT_PARTS_MAX;
     timeBought = !!d.tm;
     cosmicDust = d.cdst !== undefined ? sane(new ExpantaNum(d.cdst)) : new ExpantaNum(0);
     if (d.sb) for (var si = 0; si < spaceB.length; si++) spaceB[si] = !!d.sb[si];
@@ -106,10 +111,10 @@ document.getElementById("savepop-ok").onclick = function () {
     if (d.snm) for (var smi = 0; smi < snMilestones.length; smi++) snMilestones[smi] = !!d.snm[smi];
     if (d.snu) for (var siu = 0; siu < snUpg.length; siu++) snUpg[siu] = !!d.snu[siu];
     clicks = d.cl !== undefined ? sane(new ExpantaNum(d.cl)) : new ExpantaNum(0);
-    clickerLvl = d.cll || 0;
+    clickerLvl = Math.min(d.cll || 0, CLICKER_MAX_LEVEL);
     perks = d.clk || 0;
     if (d.clv) for (var ckl = 0; ckl < perkLvl.length; ckl++) perkLvl[ckl] = d.clv[ckl] || 0;
-    if (d.clu) for (var cku2 = 0; cku2 < clickUpgLvl.length; cku2++) clickUpgLvl[cku2] = d.clu[cku2] || 0;
+    if (d.clu) for (var cku2 = 0; cku2 < clickUpgLvl.length; cku2++) clickUpgLvl[cku2] = Math.min(d.clu[cku2] || 0, CLICKER_UPG_MAX_LEVEL);
     money = d.mo !== undefined ? sane(new ExpantaNum(d.mo)) : new ExpantaNum(0);
     if (d.ty) for (var tyi = 0; tyi < tyUpgs.length; tyi++) tyUpgs[tyi] = !!d.ty[tyi];
     if (d.mu) for (var mui = 0; mui < matUpgs.length; mui++) matUpgs[mui] = !!d.mu[mui];
@@ -120,6 +125,8 @@ document.getElementById("savepop-ok").onclick = function () {
     matSide = d.msi || "matter";
     dim9count = d.d9 || 0;
     legacyEnergy = d.le !== undefined ? sane(new ExpantaNum(d.le)) : new ExpantaNum(0);
+    megaLegacyEnergy = d.mle !== undefined ? sane(new ExpantaNum(d.mle)) : (d.sle !== undefined ? sane(new ExpantaNum(d.sle)) : new ExpantaNum(0));
+    loadFruitData(d.frt, d.lg);
     if (d.lg) for (var lgi = 0; lgi < legacyUpgs.length; lgi++) legacyUpgs[lgi] = !!d.lg[lgi];
     upg20Bought = !!d.u20;
     engineCount = d.eg || 0;
@@ -164,6 +171,7 @@ function showTab(t) {
   document.getElementById("matlist").style.display = t === "material" ? "" : "none";
   document.getElementById("uplist").style.display = t === "upgradables" ? "" : "none";
   document.getElementById("leglist").style.display = t === "legacy" ? "" : "none";
+  document.getElementById("fruitlist").style.display = t === "fruits" ? "" : "none";
   document.getElementById("hallist").style.display = t === "halloween" ? "" : "none";
   document.getElementById("pumlist").style.display = t === "pumpkin" ? "" : "none";
   document.getElementById("harvlist").style.display = t === "harvesting" ? "" : "none";
@@ -179,6 +187,7 @@ function showTab(t) {
   else if (t === "material") document.body.style.background = "darkslategray";
   else if (t === "upgradables") document.body.style.background = "teal";
   else if (t === "legacy") document.body.style.background = "darkred";
+  else if (t === "fruits") document.body.style.background = "darkgreen";
   else if (t === "halloween") document.body.style.background = "darkorange";
   else if (t === "pumpkin") document.body.style.background = "chocolate";
   else if (t === "harvesting") document.body.style.background = "darkolivegreen";
@@ -238,6 +247,9 @@ document.getElementById("uptab").onclick = function () {
 document.getElementById("letab").onclick = function () {
   if (matUpgs[2]) showTab(curTab === "legacy" ? "main" : "legacy");
 };
+document.getElementById("fruitab").onclick = function () {
+  if (legacyUpgs[21]) showTab(curTab === "fruits" ? "main" : "fruits");
+};
 document.getElementById("httab").onclick = function () {
   showTab(curTab === "halloween" ? "main" : "halloween");
 };
@@ -264,6 +276,11 @@ document.getElementById("pumpupg6btn").onclick = buyPumpUpg6;
 document.getElementById("pumpupg7btn").onclick = buyPumpUpg7;
 document.getElementById("pumpupg8btn").onclick = buyPumpUpg8;
 document.getElementById("candyupg6btn").onclick = buyCandyUpg6;
+document.getElementById("mlereset").onclick = function () {
+  if (!megaLegacyEnergy.gt(0)) return;
+  megaLegacyEnergy = new ExpantaNum(0);
+  save();
+};
 document.getElementById("levu1").onclick = function () {
   if (legacyUpgs[0]) return;
   if (legacyEnergy.lt(10)) return;
@@ -313,6 +330,251 @@ document.getElementById("levu8").onclick = function () {
   legacyEnergy = legacyEnergy.sub(new ExpantaNum("1e294"));
   legacyUpgs[7] = true;
 };
+document.getElementById("levu9").onclick = function () {
+  if (legacyUpgs[8]) return;
+  if (!legacyUpgs[7]) return;
+  if (legacyEnergy.lt(LEGACY_RGB_COST)) return;
+  legacyEnergy = legacyEnergy.sub(LEGACY_RGB_COST);
+  legacyUpgs[8] = true;
+  save();
+};
+document.getElementById("levu10").onclick = function () {
+  if (legacyUpgs[9]) return;
+  if (!legacyUpgs[8]) return;
+  if (legacyEnergy.lt(LEGACY_ORANGE_COST)) return;
+  legacyEnergy = legacyEnergy.sub(LEGACY_ORANGE_COST);
+  legacyUpgs[9] = true;
+  save();
+};
+document.getElementById("levu11").onclick = function () {
+  if (legacyUpgs[10]) return;
+  if (!legacyUpgs[9]) return;
+  if (legacyEnergy.lt(LEGACY_ORANGE2_COST)) return;
+  legacyEnergy = legacyEnergy.sub(LEGACY_ORANGE2_COST);
+  legacyUpgs[10] = true;
+  save();
+};
+document.getElementById("levu12").onclick = function () {
+  if (legacyUpgs[11]) return;
+  if (!legacyUpgs[10]) return;
+  if (legacyEnergy.lt(LEGACY_ORANGE3_COST)) return;
+  legacyEnergy = legacyEnergy.sub(LEGACY_ORANGE3_COST);
+  legacyUpgs[11] = true;
+  save();
+};
+document.getElementById("levu13").onclick = function () {
+  if (legacyUpgs[12]) return;
+  if (!legacyUpgs[11]) return;
+  if (legacyEnergy.lt(LEGACY_LE_BOOST_COST)) return;
+  legacyEnergy = legacyEnergy.sub(LEGACY_LE_BOOST_COST);
+  legacyUpgs[12] = true;
+  save();
+};
+document.getElementById("levu14").onclick = function () {
+  if (legacyUpgs[13]) return;
+  if (!legacyUpgs[12]) return;
+  if (legacyEnergy.lt(LEGACY_LE_BOOST2_COST)) return;
+  legacyEnergy = legacyEnergy.sub(LEGACY_LE_BOOST2_COST);
+  legacyUpgs[13] = true;
+  save();
+};
+document.getElementById("levu15").onclick = function () {
+  if (legacyUpgs[14]) return;
+  if (!legacyUpgs[13]) return;
+  if (legacyEnergy.lt(LEGACY_LE_BOOST3_COST)) return;
+  legacyEnergy = legacyEnergy.sub(LEGACY_LE_BOOST3_COST);
+  legacyUpgs[14] = true;
+  save();
+};
+document.getElementById("levu16").onclick = function () {
+  if (legacyUpgs[15]) return;
+  if (!legacyUpgs[14]) return;
+  if (legacyEnergy.lt(LEGACY_LE_BOOST4_COST)) return;
+  legacyEnergy = legacyEnergy.sub(LEGACY_LE_BOOST4_COST);
+  legacyUpgs[15] = true;
+  save();
+};
+document.getElementById("levu17").onclick = function () {
+  if (legacyUpgs[16]) return;
+  if (!legacyUpgs[15]) return;
+  if (legacyEnergy.lt(LEGACY_LE_BOOST5_COST)) return;
+  legacyEnergy = legacyEnergy.sub(LEGACY_LE_BOOST5_COST);
+  legacyUpgs[16] = true;
+  save();
+};
+document.getElementById("levu18").onclick = function () {
+  if (legacyUpgs[17]) return;
+  if (!legacyUpgs[16]) return;
+  if (legacyEnergy.lt(LEGACY_LE_BOOST6_COST)) return;
+  legacyEnergy = legacyEnergy.sub(LEGACY_LE_BOOST6_COST);
+  legacyUpgs[17] = true;
+  save();
+};
+document.getElementById("levu19").onclick = function () {
+  if (legacyUpgs[18]) return;
+  if (!legacyUpgs[17]) return;
+  if (legacyEnergy.lt(LEGACY_LE_BOOST7_COST)) return;
+  legacyEnergy = legacyEnergy.sub(LEGACY_LE_BOOST7_COST);
+  legacyUpgs[18] = true;
+  save();
+};
+document.getElementById("levu20").onclick = function () {
+  if (legacyUpgs[19]) return;
+  if (!legacyUpgs[18]) return;
+  if (legacyEnergy.lt(LEGACY_LE_BOOST8_COST)) return;
+  legacyEnergy = legacyEnergy.sub(LEGACY_LE_BOOST8_COST);
+  legacyUpgs[19] = true;
+  save();
+};
+document.getElementById("levu21").onclick = function () {
+  if (legacyUpgs[20]) return;
+  if (!legacyUpgs[19]) return;
+  if (megaLegacyEnergy.lt(LEGACY_MLE_COST)) return;
+  megaLegacyEnergy = megaLegacyEnergy.sub(LEGACY_MLE_COST);
+  legacyUpgs[20] = true;
+  save();
+};
+document.getElementById("levu22").onclick = function () {
+  if (legacyUpgs[21]) return;
+  if (!legacyUpgs[20]) return;
+  if (megaLegacyEnergy.lt(LEGACY_FRUIT_COST)) return;
+  megaLegacyEnergy = megaLegacyEnergy.sub(LEGACY_FRUIT_COST);
+  legacyUpgs[21] = true;
+  save();
+};
+document.getElementById("levu23").onclick = function () {
+  if (legacyUpgs[22]) return;
+  if (!legacyUpgs[21]) return;
+  if (megaLegacyEnergy.lt(LEGACY_FRUIT_LEVEL_COST)) return;
+  megaLegacyEnergy = megaLegacyEnergy.sub(LEGACY_FRUIT_LEVEL_COST);
+  legacyUpgs[22] = true;
+  fruitCapBonus += 1000;
+  save();
+};
+document.getElementById("levu24").onclick = function () {
+  if (legacyUpgs[23]) return;
+  if (!legacyUpgs[22]) return;
+  if (megaLegacyEnergy.lt(LEGACY_MLE_POW_COST)) return;
+  megaLegacyEnergy = megaLegacyEnergy.sub(LEGACY_MLE_POW_COST);
+  legacyUpgs[23] = true;
+  save();
+};
+function buyFruit(i) {
+  if (!legacyUpgs[21]) return;
+  if (fruitLvls[i] === undefined) fruitLvls[i] = 0;
+  if (fruitLvls[i] >= fruitCap(i)) return;
+  var c = fruitCost(i);
+  if (megaLegacyEnergy.lt(c)) return;
+  megaLegacyEnergy = megaLegacyEnergy.sub(c);
+  fruitLvls[i]++;
+  save();
+}
+function buyFruitSeed(i) {
+  if (!legacyUpgs[21]) return;
+  if (i === 0) {
+    if (peachLvl >= 1000000) return;
+    var pc = peachCost();
+    if (fruitSeeds.lt(pc)) return;
+    fruitSeeds = fruitSeeds.sub(pc);
+    peachLvl++;
+  } else if (i === 1) {
+    if (fruitSeedUpgs[0] || fruitSeeds.lt(11.5)) return;
+    fruitSeeds = fruitSeeds.sub(11.5);
+    fruitSeedUpgs[0] = true;
+  } else if (i === 2) {
+    if (fruitSeedUpgs[1] || fruitSeeds.lt(75)) return;
+    fruitSeeds = fruitSeeds.sub(75);
+    fruitSeedUpgs[1] = true;
+  } else if (i === 3) {
+    if (fruitSeedUpgs[2] || fruitSeeds.lt(50)) return;
+    fruitSeeds = fruitSeeds.sub(50);
+    fruitSeedUpgs[2] = true;
+  } else if (i === 4) {
+    if (fruitSeedUpgs[3] || fruitSeeds.lt(10000)) return;
+    fruitSeeds = fruitSeeds.sub(10000);
+    fruitSeedUpgs[3] = true;
+  }
+  save();
+}
+document.getElementById("fruitresetbtn").onclick = function () {
+  if (!legacyUpgs[21]) return;
+  megaLegacyEnergy = new ExpantaNum(0);
+  resetMainFruits();
+  for (var i = 0; i < fruitActive.length; i++) fruitActive[i] = 0;
+  save();
+};
+function doFruitPrestige() {
+  if (fruitPrestigeReset()) save();
+}
+function buyPineapple() {
+  if (fruitOwned[0] || megaLegacyEnergy.lt("1e308")) return;
+  megaLegacyEnergy = megaLegacyEnergy.sub(new ExpantaNum("1e308"));
+  fruitOwned[0] = true;
+  megaLegacyEnergy = new ExpantaNum(0);
+  resetMainFruits();
+  save();
+}
+function doFruitEndReset(i) {
+  if (i < 3 && fruitResets[i] >= FRUIT_RESET_CAPS[i]) return;
+  if (i === 3) {
+    if (fruitOwned[1] || megaLegacyEnergy.lt(WATERMELON_THRESHOLD)) return;
+    fruitOwned[1] = true;
+  } else {
+    if (megaLegacyEnergy.lt(fruitEndThreshold(i))) return;
+    fruitResets[i]++;
+  }
+  save();
+}
+function doShake() {
+  if (!legacyUpgs[21]) return;
+  var now = Date.now();
+  if (now < fruitActive[0]) return;
+  megaLegacyEnergy = megaLegacyEnergy.add(megaLegacyRate().mul(10));
+  fruitActive[0] = now + 1000;
+  save();
+}
+function doCompost() {
+  if (!legacyUpgs[21] || megaLegacyEnergy.lt(10000)) return;
+  if (compostStacks >= 10) return;
+  var now = Date.now();
+  if (now < fruitActive[1]) return;
+  compostStacks++;
+  fruitActive[1] = now + 5000;
+  save();
+}
+function doFerment() {
+  if (!megaLegacyEnergy.gte("1e15")) return;
+  var now = Date.now();
+  if (now < fruitActive[3]) return;
+  fruitActive[2] = now + 60000;
+  fruitActive[3] = now + 120000;
+  save();
+}
+function doJam() {
+  if (!megaLegacyEnergy.gte("1e15")) return;
+  var now = Date.now();
+  if (now < fruitActive[5]) return;
+  megaLegacyEnergy = megaLegacyEnergy.mul(0.1);
+  fruitActive[4] = now + 60000;
+  fruitActive[5] = now + 120000;
+  save();
+}
+document.getElementById("fruitshake").onclick = doShake;
+document.getElementById("fruitcompost").onclick = doCompost;
+document.getElementById("fruitferment").onclick = doFerment;
+document.getElementById("fruitjam").onclick = doJam;
+document.getElementById("fruitseedreset").onclick = doFruitPrestige;
+document.getElementById("fruitpeach").onclick = function () { buyFruitSeed(0); };
+document.getElementById("fruitlemon").onclick = function () { buyFruitSeed(1); };
+document.getElementById("fruitpear").onclick = function () { buyFruitSeed(2); };
+document.getElementById("fruitgrapefruit").onclick = function () { buyFruitSeed(3); };
+document.getElementById("fruitlime").onclick = function () { buyFruitSeed(4); };
+document.getElementById("fruitpineapple").onclick = buyPineapple;
+document.getElementById("fruitcantaloupe").onclick = function () { doFruitEndReset(0); };
+document.getElementById("fruithoneydew").onclick = function () { doFruitEndReset(1); };
+document.getElementById("fruitmango").onclick = function () { doFruitEndReset(2); };
+document.getElementById("fruitwatermelon").onclick = function () { doFruitEndReset(3); };
+for (var fbi = 0; fbi < 8; fbi++) document.getElementById("fruitb" + fbi).onclick = (function (n) { return function () { buyFruit(n); }; })(fbi);
 document.getElementById("candybtn").onclick = collectCandy;
 document.getElementById("candyupgbtn").onclick = buyCandyUpg;
 document.getElementById("candyupg2btn").onclick = buyCandyUpg2;
@@ -331,6 +593,7 @@ function clickAmount() {
   if (elemBought[50]) c = c.pow(2);
   if (elemBought[51]) c = c.pow(2);
   if (elemBought[58] && inf2Lvl > 0) c = c.pow(new ExpantaNum(2).pow(inf2Lvl));
+  c = c.mul(magentaBoost());
   return c;
 }
 document.getElementById("pk1").onclick = function () {

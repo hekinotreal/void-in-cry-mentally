@@ -119,16 +119,17 @@ function cosmicDustRate() {
   if (cdrExpC) r = r.pow(cdrExpC);
   return r;
 }
-function buySpace(i) {
+function buySpace(i, noSave) {
   var u = SPACE_UPGRADES[i - 1];
-  if (!u) return;
+  if (!u) return false;
   var uMax = u.maxLvl || 1;
-  if ((spaceLvl[i] || 0) >= uMax) return;
-  if (cosmicDust.lt(u.cost)) return;
+  if ((spaceLvl[i] || 0) >= uMax) return false;
+  if (cosmicDust.lt(u.cost)) return false;
   cosmicDust = cosmicDust.sub(u.cost);
   spaceLvl[i] = (spaceLvl[i] || 0) + 1;
   spaceB[i] = true;
-  save();
+  if (!noSave) save();
+  return true;
 }
 
 var COMET_UPGRADES = [

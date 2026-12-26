@@ -48,6 +48,9 @@ function loop(now) {
   if (!red.isFinite()) red = new ExpantaNum(1);
   if (!green.isFinite()) green = new ExpantaNum(1);
   if (!blue.isFinite()) blue = new ExpantaNum(1);
+  if (!cyan.isFinite()) cyan = new ExpantaNum(1);
+  if (!magenta.isFinite()) magenta = new ExpantaNum(1);
+  if (!yellow.isFinite()) yellow = new ExpantaNum(1);
   if (!ttparts.isFinite()) ttparts = new ExpantaNum(0);
   if (!cosmicDust.isFinite()) cosmicDust = new ExpantaNum(0);
 
@@ -155,33 +158,41 @@ function loop(now) {
   }
   if (elemBought[1]) quarks = quarks.add(quarkGain().mul(10).mul(dt));
   if (elemBought[17]) atoms = atoms.add(atomGain().mul(100).mul(dt));
-  if (spaceB[1]) cosmicDust = cosmicDust.add(cosmicDustRate().mul(dt));
+  if (spaceB[1]) cosmicDust = cosmicDust.add(cosmicDustRate().mul(cyanBoost()).mul(dt));
   if (pumpUpg[5]) candy = candy.add(candyAmount().mul(dt));
   if (cometUpg[6]) {
+    var spAuto = false;
     for (var sba = 1; sba <= 5; sba++) {
-      if (!spaceB[sba]) buySpace(sba);
+      if (!spaceB[sba] && buySpace(sba, true)) spAuto = true;
     }
+    if (spAuto) save();
   }
   if (snUpg[0]) {
     var snbought = true;
+    var snAuto = false;
     while (snbought) {
       snbought = false;
       for (var sna = 1; sna <= 14; sna++) {
         var snsu = SPACE_UPGRADES[sna - 1];
         if ((spaceLvl[sna] || 0) < (snsu.maxLvl || 1) && cosmicDust.gte(snsu.cost)) {
-          buySpace(sna);
+          buySpace(sna, true);
           snbought = true;
+          snAuto = true;
         }
       }
     }
+    if (snAuto) save();
     comets = comets.add(cometGainRaw().mul(10).mul(dt));
   }
   if (!snMilestones[0] && snTotal.gte(1)) snMilestones[0] = true;
   if (!snMilestones[1] && snTotal.gte(10)) snMilestones[1] = true;
   if (!snMilestones[2] && snTotal.gte(100)) snMilestones[2] = true;
-  if (snMilestones[2]) while (clicks.gte(clickerUpgCost(clickerLvl))) {
-    clickerLvl++;
-    perks++;
+  if (snMilestones[2] && clickerLvl < CLICKER_MAX_LEVEL) {
+    var newClickerLvl = clickerMaxLevel(clicks);
+    if (newClickerLvl > clickerLvl) {
+      perks += newClickerLvl - clickerLvl;
+      clickerLvl = newClickerLvl;
+    }
   }
   if (tyUpgs[0] || tyUpgs[1] || tyUpgs[2] || tyUpgs[3] || (elemBought[58] && inf2Lvl > 0)) {
     var mSig = (tyUpgs[0] ? 1 : 0) + "," + (tyUpgs[1] ? 1 : 0) + "," + (tyUpgs[2] ? 1 : 0) + "," + (tyUpgs[3] ? 1 : 0) + "," + (elemBought[48] ? 1 : 0) + "," + (elemBought[49] ? 1 : 0) + "," + (snUpg[3] ? 1 : 0) + "," + (elemBought[50] ? 1 : 0) + "," + (elemBought[51] ? 1 : 0) + "," + (legacyUpgs[7] ? 1 : 0) + "," + clickUpgLvl[3] + "," + (elemBought[58] && inf2Lvl > 0 ? inf2Lvl : 0) + "," + (cometUpg[10] ? 1 : 0) + "," + (snUpg[5] ? 1 : 0);
@@ -204,18 +215,26 @@ function loop(now) {
       if (snUpg[5]) mr = mr.pow(100);
       cachedMoneyRate = mr;
     }
-    money = money.add(cachedMoneyRate.mul(dt));
+    var moneyRate = cachedMoneyRate;
+    if (legacyUpgs[8]) moneyRate = moneyRate.pow(yellowMoneyExp());
+    money = money.add(moneyRate.mul(dt));
   }
+  if (syncTTPartsCap()) save();
   if (elemBought[48]) {
-    while (atoms.gte(ttCost())) buyTT();
+    var ttLeft = TT_AUTO_BUY_PER_FRAME;
+    var ttBought = false;
+    while (ttLeft > 0 && !ttPartsMaxed() && atoms.gte(ttCost())) { if (buyTT(true)) { ttBought = true; ttLeft--; } else break; }
+    if (ttBought) save();
     if (!timeBought && atoms.gte(new ExpantaNum("1e6791"))) buyTime();
     clicks = clicks.add(clickAmount().mul(dt));
   }
   if (elemBought[50]) {
-    while (clicks.gte(clickUpgCost(1))) buyClickerUpg(1);
-    while (clicks.gte(clickUpgCost(2))) buyClickerUpg(2);
-    if (snUpg[6]) while (clicks.gte(clickUpgCost(3))) buyClickerUpg(3);
-    if (legacyUpgs[7]) while (clicks.gte(clickUpgCost(4))) buyClickerUpg(4);
+    var cuBought = false;
+    if (buyClickerUpgBulk(1)) cuBought = true;
+    if (buyClickerUpgBulk(2)) cuBought = true;
+    if (snUpg[6] && buyClickerUpgBulk(3)) cuBought = true;
+    if (legacyUpgs[7] && buyClickerUpgBulk(4)) cuBought = true;
+    if (cuBought) save();
   }
   if (elemBought[51]) {
     for (var cua2 = 1; cua2 <= COMET_UPGRADES.length; cua2++) buyCometUpg(cua2);
@@ -255,7 +274,16 @@ function loop(now) {
       legacySig = lSig;
       cachedLegacyAdd = new ExpantaNum(1).mul(quarkUpg[23] ? 50 : 1).mul(legacyUpgs[1] ? 100 : 1).mul(elemBought[57] ? 100 : 1).mul(engineCount >= 4 ? 100 : 1).mul(cdUpg ? 50 : 1).mul(cometUpg[10] ? 100 : 1).mul(legacyUpgs[4] ? 500 : 1).mul(snUpg[5] ? 100000 : 1).mul(legacyUpgs[7] ? 100 : 1).mul(new ExpantaNum(10).pow(clickUpgLvl[2]));
     }
-    legacyEnergy = legacyEnergy.add(cachedLegacyAdd.mul(dt));
+    var legacyRate = cachedLegacyAdd;
+    if (elemBought[59]) legacyRate = legacyRate.mul(orangeLegacyMult());
+    if (legacyUpgs[12]) legacyRate = legacyRate.mul(legacySelfBoost());
+    if (elemBought[60]) legacyRate = legacyRate.mul(element61LegacyBoost());
+    if (legacyEnergy.gte(MEGA_LEGACY_THRESHOLD)) megaLegacyEnergy = megaLegacyEnergy.add(megaLegacyRate().mul(dt));
+    if (legacyUpgs[21]) autobuyMainFruits();
+    generateElementSeeds(dt);
+    generateResetSeeds(dt);
+    autobuyPeach();
+    legacyEnergy = legacyEnergy.add(legacyRate.mul(dt));
   }
   if (elemBought[24]) buyInfMax();
   if (elemBought[26]) {
@@ -267,6 +295,24 @@ function loop(now) {
       red = red.pow(rgbpw.pow(dt)).min(rgbCap());
       green = green.pow(rgbpw.pow(dt)).min(rgbCap());
       blue = blue.pow(rgbpw.pow(dt)).min(rgbCap());
+    }
+  }
+  if (legacyUpgs[8]) {
+    cyan = cyan.mul(new ExpantaNum(10).pow(dt)).min(RGB_NEW_CAP);
+    magenta = magenta.mul(new ExpantaNum(10).pow(dt)).min(RGB_NEW_CAP);
+    yellow = yellow.mul(new ExpantaNum(10).pow(dt)).min(RGB_NEW_CAP);
+    if (elemBought[27]) {
+      var rgbpw3 = elemBought[52] ? new ExpantaNum(10).pow(new ExpantaNum(1e100)) : new ExpantaNum(elemBought[29] ? 100 : (elemBought[28] ? 1.3 : 1.05));
+      cyan = cyan.pow(rgbpw3.pow(dt)).min(RGB_NEW_CAP);
+      magenta = magenta.pow(rgbpw3.pow(dt)).min(RGB_NEW_CAP);
+      yellow = yellow.pow(rgbpw3.pow(dt)).min(RGB_NEW_CAP);
+    }
+  }
+  if (elemBought[59]) {
+    orange = orange.mul(new ExpantaNum(10).pow(dt)).min(RGB_NEW_CAP);
+    if (elemBought[27]) {
+      var rgbpwO = elemBought[52] ? new ExpantaNum(10).pow(new ExpantaNum(1e100)) : new ExpantaNum(elemBought[29] ? 100 : (elemBought[28] ? 1.3 : 1.05));
+      orange = orange.pow(rgbpwO.pow(dt)).min(RGB_NEW_CAP);
     }
   }
   if (!quarkUpg[9] && voidAmt.gt(VOID_CAP)) voidAmt = new ExpantaNum(VOID_CAP);
@@ -437,12 +483,30 @@ function loop(now) {
       rlist.innerHTML = "<div style='font-size:20px;margin-bottom:10px'>RGB</div>" +
         "<div id='rred'></div><br>" +
         "<div id='rgreen'></div><br>" +
-        "<div id='rblue'></div>";
+        "<div id='rblue'></div><br>" +
+        "<div id='rcyan'></div><br>" +
+        "<div id='rmagenta'></div><br>" +
+        "<div id='ryellow'></div><br>" +
+        "<div id='rorange'></div>";
     }
     var rgbRate = elemBought[52] ? "^" + fmt(new ExpantaNum(10).pow(new ExpantaNum(1e100))) + "/s" : (elemBought[29] ? "^100/s" : (elemBought[28] ? "^1.3/s" : (elemBought[27] ? "^1.05/s" : "x10/s")));
     document.getElementById("rred").textContent = "Red: " + fmt(red) + "/" + fmt(rgbCap()) + " (" + rgbRate + ") -> Atoms x" + fmt(red.log10().div(3).pow(1.1));
     document.getElementById("rgreen").textContent = "Green: " + fmt(green) + "/" + fmt(rgbCap()) + " (" + rgbRate + ") -> Quarks ^" + fmt(green.log10().div(3).pow(1.2));
     document.getElementById("rblue").textContent = "Blue: " + fmt(blue) + "/" + fmt(rgbCap()) + " (" + rgbRate + ") -> Void ^" + fmt(blue.log10().div(3).pow(1.5));
+    if (legacyUpgs[8]) {
+      document.getElementById("rcyan").textContent = "Cyan: " + fmt(cyan) + "/" + fmt(RGB_NEW_CAP) + " (" + rgbRate + ") -> Cosmic dust x" + fmt(cyan.pow(10));
+      document.getElementById("rmagenta").textContent = "Magenta: " + fmt(magenta) + "/" + fmt(RGB_NEW_CAP) + " (" + rgbRate + ") -> Clicks x" + fmt(magenta.pow(10).min(MAGENTA_CLICK_CAP)) + " (cap " + fmt(MAGENTA_CLICK_CAP) + ")";
+      document.getElementById("ryellow").textContent = "Yellow: " + fmt(yellow) + "/" + fmt(RGB_NEW_CAP) + " (" + rgbRate + ") -> Money ^" + fmt(yellowMoneyExp());
+    } else {
+      document.getElementById("rcyan").textContent = "Cyan: locked (buy Legacy Upgrade IX)";
+      document.getElementById("rmagenta").textContent = "Magenta: locked (buy Legacy Upgrade IX)";
+      document.getElementById("ryellow").textContent = "Yellow: locked (buy Legacy Upgrade IX)";
+    }
+    if (elemBought[59]) {
+      document.getElementById("rorange").textContent = "Orange: " + fmt(orange) + "/" + fmt(RGB_NEW_CAP) + " (" + rgbRate + ") -> Legacy Energy x" + fmt(orangeLegacyMult());
+    } else {
+      document.getElementById("rorange").textContent = "Orange: locked (buy Element #60)";
+    }
   }
 
   if (curTab === "tt") {
@@ -458,9 +522,14 @@ function loop(now) {
       document.getElementById("tbuy").onclick = buyTime;
       document.getElementById("engbuy").onclick = buyEngine;
     }
-    var tc = ttCost();
-    document.getElementById("ttinfo").textContent = "Parts: " + ttparts.toString() + ", Next part cost: " + fmt(tc) + ", Atoms ^1.1 per part, current boost: ^" + fmt(new ExpantaNum(1.1).pow(ttparts));
-    document.getElementById("ttbuy").disabled = atoms.lt(tc);
+    if (ttPartsMaxed()) {
+      document.getElementById("ttinfo").textContent = "Parts: " + ttparts.toString() + " (MAX), Atoms ^1.1 per part, current boost: ^" + fmt(new ExpantaNum(1.1).pow(ttparts));
+      document.getElementById("ttbuy").disabled = true;
+    } else {
+      var tc = ttCost();
+      document.getElementById("ttinfo").textContent = "Parts: " + ttparts.toString() + ", Next part cost: " + fmt(tc) + ", Atoms ^1.1 per part, current boost: ^" + fmt(new ExpantaNum(1.1).pow(ttparts));
+      document.getElementById("ttbuy").disabled = atoms.lt(tc);
+    }
     var showTime = elemBought[35];
     document.getElementById("tinfo").style.display = showTime ? "" : "none";
     document.getElementById("tbuy").style.display = showTime ? "" : "none";
@@ -493,7 +562,7 @@ function loop(now) {
       };
       document.getElementById("cdubuy").onclick = buyCDUpg;
     }
-    document.getElementById("sdust").textContent = "Cosmic Dust: " + fmt(cosmicDust) + (spaceB[1] ? " (+" + fmt(cosmicDustRate()) + "/s)" : " (no generation - buy \"A new beginning\" to start)");
+    document.getElementById("sdust").textContent = "Cosmic Dust: " + fmt(cosmicDust) + (spaceB[1] ? " (+" + fmt(cosmicDustRate().mul(cyanBoost())) + "/s)" : " (no generation - buy \"A new beginning\" to start)");
     var tree = document.getElementById("stree");
     var levels = spaceTreeLevels();
     var sig = "";
@@ -730,10 +799,15 @@ if (curTab === "space" && legacyUpgs[3]) {
     document.getElementById("clickamt").textContent = "Clicks: " + fmt(clicks);
     document.getElementById("clvltext").textContent = clickerLvl;
     document.getElementById("perkamt").textContent = perks;
-    var upc = clickerUpgCost(clickerLvl);
-    var pct = clicks.div(upc).mul(100).min(100).toNumber();
-    document.getElementById("curlvlfill").style.width = pct + "%";
-    document.getElementById("curlvltext").textContent = fmt(upc) + " Clicks to Level " + (clickerLvl + 1);
+    if (clickerLvl >= CLICKER_MAX_LEVEL) {
+      document.getElementById("curlvlfill").style.width = "100%";
+      document.getElementById("curlvltext").textContent = "MAX LEVEL";
+    } else {
+      var upc = clickerUpgCost(clickerLvl);
+      var pct = clicks.div(upc).mul(100).min(100).toNumber();
+      document.getElementById("curlvlfill").style.width = pct + "%";
+      document.getElementById("curlvltext").textContent = fmt(upc) + " Clicks to Level " + (clickerLvl + 1);
+    }
     var perkNames = ["Supernova Boost", "Click Boost", "Dust & Comet Boost"];
     var perkInfos = ["Supernovas x(level+1) (max 10)", "Clicks x(level+1) (max 25)", "Cosmic dust & Comets ^1.01 per level (max 100)"];
     for (var pk = 1; pk <= 3; pk++) {
@@ -756,9 +830,14 @@ if (curTab === "space" && legacyUpgs[3]) {
       var cuc = clickUpgCost(cku3);
       var cuname = cku3 === 1 ? "Clicker Boost I" : (cku3 === 2 ? "Clicker Boost II" : (cku3 === 3 ? "Clicker Boost III" : "Clicker Boost IV"));
       var cuinfo = cku3 === 3 ? "Supernova ^1.05, Legacy Energy x10 per level" : (cku3 === 4 ? "Money ^1.1 per level" : "Cosmic dust ^1.01/comets ^1.01 per level");
-      cuk.textContent = cuname + " (Lv " + clickUpgLvl[cku3 - 1] + "): " + cuinfo + "\nCost: " + fmt(cuc) + " Clicks";
-      if (clicks.gte(cuc)) { cuk.disabled = false; cuk.style.background = "#8b8b00"; }
-      else { cuk.disabled = true; cuk.style.background = "#b03030"; }
+      if (clickUpgLvl[cku3 - 1] >= CLICKER_UPG_MAX_LEVEL) {
+        cuk.textContent = cuname + " (Lv " + clickUpgLvl[cku3 - 1] + "/" + CLICKER_UPG_MAX_LEVEL + "): " + cuinfo + "\nMAX LEVEL";
+        cuk.disabled = true; cuk.style.background = "#b03030";
+      } else {
+        cuk.textContent = cuname + " (Lv " + clickUpgLvl[cku3 - 1] + "): " + cuinfo + "\nCost: " + fmt(cuc) + " Clicks";
+        if (clicks.gte(cuc)) { cuk.disabled = false; cuk.style.background = "#8b8b00"; }
+        else { cuk.disabled = true; cuk.style.background = "#b03030"; }
+      }
     }
   }
 
@@ -840,7 +919,15 @@ if (curTab === "space" && legacyUpgs[3]) {
 
   if (curTab === "legacy" && matUpgs[2]) {
     var levrate = new ExpantaNum(1).mul(quarkUpg[23] ? 50 : 1).mul(legacyUpgs[1] ? 100 : 1).mul(elemBought[57] ? 100 : 1).mul(engineCount >= 4 ? 100 : 1).mul(cdUpg ? 50 : 1).mul(cometUpg[10] ? 100 : 1).mul(legacyUpgs[4] ? 500 : 1).mul(snUpg[5] ? 100000 : 1).mul(legacyUpgs[7] ? 100 : 1).mul(new ExpantaNum(10).pow(clickUpgLvl[2]));
+    if (elemBought[59]) levrate = levrate.mul(orangeLegacyMult());
+    if (legacyUpgs[12]) levrate = levrate.mul(legacySelfBoost());
+    if (elemBought[60]) levrate = levrate.mul(element61LegacyBoost());
     document.getElementById("levamt").textContent = "Legacy Energy: " + fmt(legacyEnergy) + " (+" + fmt(levrate) + "/s)";
+    if (legacyEnergy.gte(MEGA_LEGACY_THRESHOLD)) document.getElementById("mlevamt").textContent = "Mega Legacy Energy: " + fmt(megaLegacyEnergy) + " (+" + fmt(megaLegacyRate()) + "/s)";
+    else document.getElementById("mlevamt").textContent = "Mega Legacy Energy: locked (requires 1e1e308 Legacy Energy)";
+    var mlrb = document.getElementById("mlereset");
+    mlrb.textContent = "Reset Mega Legacy Energy" + (megaLegacyEnergy.gt(0) ? " (Current: " + fmt(megaLegacyEnergy) + ")" : "");
+    mlrb.disabled = !megaLegacyEnergy.gt(0);
     var lb1 = document.getElementById("levu1");
     lb1.textContent = "We are so tutol" + (legacyUpgs[0] ? " (BOUGHT)" : "") + ": Unlocks a new Void upgrade\nCost: 10 LE";
     if (legacyUpgs[0]) { lb1.disabled = true; lb1.style.background = "#006400"; }
@@ -901,6 +988,227 @@ if (curTab === "space" && legacyUpgs[3]) {
       else if (legacyEnergy.gte(1e294)) { lb8.disabled = false; lb8.style.background = "#8b8b00"; }
       else { lb8.disabled = true; lb8.style.background = "#b03030"; }
     }
+    var lb9 = document.getElementById("levu9");
+    lb9.style.display = legacyUpgs[7] ? "" : "none";
+    if (legacyUpgs[7]) {
+      lb9.textContent = "Legacy Upgrade IX" + (legacyUpgs[8] ? " (BOUGHT)" : "") + ": Unlocks the Cyan, Magenta & Yellow RGB colors (cap 1e1e1e100)\nCost: 1e5024 LE";
+      if (legacyUpgs[8]) { lb9.disabled = true; lb9.style.background = "#006400"; }
+      else if (legacyEnergy.gte(LEGACY_RGB_COST)) { lb9.disabled = false; lb9.style.background = "#8b8b00"; }
+      else { lb9.disabled = true; lb9.style.background = "#b03030"; }
+    }
+    var lb10 = document.getElementById("levu10");
+    lb10.style.display = legacyUpgs[8] ? "" : "none";
+    if (legacyUpgs[8]) {
+      lb10.textContent = "Legacy Upgrade X" + (legacyUpgs[9] ? " (BOUGHT)" : "") + ": ^10 orange effect\nCost: 1e10025 LE";
+      if (legacyUpgs[9]) { lb10.disabled = true; lb10.style.background = "#006400"; }
+      else if (legacyEnergy.gte(LEGACY_ORANGE_COST)) { lb10.disabled = false; lb10.style.background = "#8b8b00"; }
+      else { lb10.disabled = true; lb10.style.background = "#b03030"; }
+    }
+    var lb11 = document.getElementById("levu11");
+    lb11.style.display = legacyUpgs[9] ? "" : "none";
+    if (legacyUpgs[9]) {
+      lb11.textContent = "Legacy Upgrade XI" + (legacyUpgs[10] ? " (BOUGHT)" : "") + ": ^10 orange effect\nCost: 1e10047 LE";
+      if (legacyUpgs[10]) { lb11.disabled = true; lb11.style.background = "#006400"; }
+      else if (legacyEnergy.gte(LEGACY_ORANGE2_COST)) { lb11.disabled = false; lb11.style.background = "#8b8b00"; }
+      else { lb11.disabled = true; lb11.style.background = "#b03030"; }
+    }
+    var lb12 = document.getElementById("levu12");
+    lb12.style.display = legacyUpgs[10] ? "" : "none";
+    if (legacyUpgs[10]) {
+      lb12.textContent = "Legacy Upgrade XII" + (legacyUpgs[11] ? " (BOUGHT)" : "") + ": ^10 orange effect\nCost: 1e10274 LE";
+      if (legacyUpgs[11]) { lb12.disabled = true; lb12.style.background = "#006400"; }
+      else if (legacyEnergy.gte(LEGACY_ORANGE3_COST)) { lb12.disabled = false; lb12.style.background = "#8b8b00"; }
+      else { lb12.disabled = true; lb12.style.background = "#b03030"; }
+    }
+    var lb13 = document.getElementById("levu13");
+    lb13.style.display = legacyUpgs[11] ? "" : "none";
+    if (legacyUpgs[11]) {
+      lb13.textContent = "Legacy Upgrade XIII" + (legacyUpgs[12] ? " (BOUGHT)" : "") + ": LE boost itself\nCost: 1e12545 LE";
+      if (legacyUpgs[12]) { lb13.disabled = true; lb13.style.background = "#006400"; }
+      else if (legacyEnergy.gte(LEGACY_LE_BOOST_COST)) { lb13.disabled = false; lb13.style.background = "#8b8b00"; }
+      else { lb13.disabled = true; lb13.style.background = "#b03030"; }
+    }
+    var lb14 = document.getElementById("levu14");
+    lb14.style.display = legacyUpgs[12] ? "" : "none";
+    if (legacyUpgs[12]) {
+      lb14.textContent = "Legacy Upgrade XIV" + (legacyUpgs[13] ? " (BOUGHT)" : "") + ": LE boost itself +0.03\nCost: 1e38016 LE";
+      if (legacyUpgs[13]) { lb14.disabled = true; lb14.style.background = "#006400"; }
+      else if (legacyEnergy.gte(LEGACY_LE_BOOST2_COST)) { lb14.disabled = false; lb14.style.background = "#8b8b00"; }
+      else { lb14.disabled = true; lb14.style.background = "#b03030"; }
+    }
+    var lb15 = document.getElementById("levu15");
+    lb15.style.display = legacyUpgs[13] ? "" : "none";
+    if (legacyUpgs[13]) {
+      lb15.textContent = "Legacy Upgrade XV" + (legacyUpgs[14] ? " (BOUGHT)" : "") + ": LE boost itself +0.05\nCost: 1e41818 LE";
+      if (legacyUpgs[14]) { lb15.disabled = true; lb15.style.background = "#006400"; }
+      else if (legacyEnergy.gte(LEGACY_LE_BOOST3_COST)) { lb15.disabled = false; lb15.style.background = "#8b8b00"; }
+      else { lb15.disabled = true; lb15.style.background = "#b03030"; }
+    }
+    var lb16 = document.getElementById("levu16");
+    lb16.style.display = legacyUpgs[14] ? "" : "none";
+    if (legacyUpgs[14]) {
+      lb16.textContent = "Legacy Upgrade XVI" + (legacyUpgs[15] ? " (BOUGHT)" : "") + ": LE boost itself +0.025\nCost: 1e50182 LE";
+      if (legacyUpgs[15]) { lb16.disabled = true; lb16.style.background = "#006400"; }
+      else if (legacyEnergy.gte(LEGACY_LE_BOOST4_COST)) { lb16.disabled = false; lb16.style.background = "#8b8b00"; }
+      else { lb16.disabled = true; lb16.style.background = "#b03030"; }
+    }
+    var lb17 = document.getElementById("levu17");
+    lb17.style.display = legacyUpgs[15] ? "" : "none";
+    if (legacyUpgs[15]) {
+      lb17.textContent = "Legacy Upgrade XVII" + (legacyUpgs[16] ? " (BOUGHT)" : "") + ": LE boost itself +0.025\nCost: 1e55755 LE";
+      if (legacyUpgs[16]) { lb17.disabled = true; lb17.style.background = "#006400"; }
+      else if (legacyEnergy.gte(LEGACY_LE_BOOST5_COST)) { lb17.disabled = false; lb17.style.background = "#8b8b00"; }
+      else { lb17.disabled = true; lb17.style.background = "#b03030"; }
+    }
+    var lb18 = document.getElementById("levu18");
+    lb18.style.display = legacyUpgs[16] ? "" : "none";
+    if (legacyUpgs[16]) {
+      lb18.textContent = "Legacy Upgrade XVIII" + (legacyUpgs[17] ? " (BOUGHT)" : "") + ": LE boost itself +0.025\nCost: 1e62726 LE";
+      if (legacyUpgs[17]) { lb18.disabled = true; lb18.style.background = "#006400"; }
+      else if (legacyEnergy.gte(LEGACY_LE_BOOST6_COST)) { lb18.disabled = false; lb18.style.background = "#8b8b00"; }
+      else { lb18.disabled = true; lb18.style.background = "#b03030"; }
+    }
+    var lb19 = document.getElementById("levu19");
+    lb19.style.display = legacyUpgs[17] ? "" : "none";
+    if (legacyUpgs[17]) {
+      lb19.textContent = "Legacy Upgrade XIX" + (legacyUpgs[18] ? " (BOUGHT)" : "") + ": LE boost itself +0.025\nCost: 1e71685 LE";
+      if (legacyUpgs[18]) { lb19.disabled = true; lb19.style.background = "#006400"; }
+      else if (legacyEnergy.gte(LEGACY_LE_BOOST7_COST)) { lb19.disabled = false; lb19.style.background = "#8b8b00"; }
+      else { lb19.disabled = true; lb19.style.background = "#b03030"; }
+    }
+    var lb20 = document.getElementById("levu20");
+    lb20.style.display = legacyUpgs[18] ? "" : "none";
+    if (legacyUpgs[18]) {
+      lb20.textContent = "Legacy Upgrade XX" + (legacyUpgs[19] ? " (BOUGHT)" : "") + ": LE boost itself +0.025\nCost: 1e83638 LE";
+      if (legacyUpgs[19]) { lb20.disabled = true; lb20.style.background = "#006400"; }
+      else if (legacyEnergy.gte(LEGACY_LE_BOOST8_COST)) { lb20.disabled = false; lb20.style.background = "#8b8b00"; }
+      else { lb20.disabled = true; lb20.style.background = "#b03030"; }
+    }
+    var lb21 = document.getElementById("levu21");
+    lb21.style.display = legacyUpgs[19] ? "" : "none";
+    if (legacyUpgs[19]) {
+      lb21.textContent = "Legacy Upgrade XXI" + (legacyUpgs[20] ? " (BOUGHT)" : "") + ": MLE = (LE log10 log10)\nCost: 25 MLE";
+      if (legacyUpgs[20]) { lb21.disabled = true; lb21.style.background = "#006400"; }
+      else if (megaLegacyEnergy.gte(LEGACY_MLE_COST)) { lb21.disabled = false; lb21.style.background = "#8b8b00"; }
+      else { lb21.disabled = true; lb21.style.background = "#b03030"; }
+    }
+    var lb22 = document.getElementById("levu22");
+    lb22.style.display = legacyUpgs[20] ? "" : "none";
+    if (legacyUpgs[20]) {
+      lb22.textContent = "Legacy Upgrade XXII" + (legacyUpgs[21] ? " (BOUGHT)" : "") + ": Unlocks the Fruits tab\nCost: 50 MLE";
+      if (legacyUpgs[21]) { lb22.disabled = true; lb22.style.background = "#006400"; }
+      else if (megaLegacyEnergy.gte(LEGACY_FRUIT_COST)) { lb22.disabled = false; lb22.style.background = "#8b8b00"; }
+      else { lb22.disabled = true; lb22.style.background = "#b03030"; }
+    }
+    var lb23 = document.getElementById("levu23");
+    lb23.style.display = legacyUpgs[21] ? "" : "none";
+    if (legacyUpgs[21]) {
+      lb23.textContent = "Legacy Upgrade XXIII" + (legacyUpgs[22] ? " (BOUGHT)" : "") + ": Main Fruit caps +1000\nCost: 1e100 MLE";
+      if (legacyUpgs[22]) { lb23.disabled = true; lb23.style.background = "#006400"; }
+      else if (megaLegacyEnergy.gte(LEGACY_FRUIT_LEVEL_COST)) { lb23.disabled = false; lb23.style.background = "#8b8b00"; }
+      else { lb23.disabled = true; lb23.style.background = "#b03030"; }
+    }
+    var lb24 = document.getElementById("levu24");
+    lb24.style.display = legacyUpgs[22] ? "" : "none";
+    if (legacyUpgs[22]) {
+      lb24.textContent = "Legacy Upgrade XXIV" + (legacyUpgs[23] ? " (BOUGHT)" : "") + ": ^1.1 MLE\nCost: 20VgDn MLE";
+      if (legacyUpgs[23]) { lb24.disabled = true; lb24.style.background = "#006400"; }
+      else if (megaLegacyEnergy.gte(LEGACY_MLE_POW_COST)) { lb24.disabled = false; lb24.style.background = "#8b8b00"; }
+      else { lb24.disabled = true; lb24.style.background = "#b03030"; }
+    }
+  }
+
+  if (curTab === "fruits" && legacyUpgs[21]) {
+    var fruitNow = Date.now();
+    var fruitRate = megaLegacyRate();
+    document.getElementById("fruitamt").textContent = "Mega Legacy Energy: " + fmt(megaLegacyEnergy) + " (+" + fmt(fruitRate) + "/s)";
+    document.getElementById("fruitseedamt").textContent = "Seeds: " + fmt(fruitSeeds) + " | Compost stacks: " + compostStacks;
+    var fsh = document.getElementById("fruitshake");
+    fsh.textContent = "Shake: 10s of MLE" + (fruitNow < fruitActive[0] ? " (Cooldown)" : "");
+    fsh.disabled = fruitNow < fruitActive[0];
+    fsh.style.background = fsh.disabled ? "#b03030" : "#8b8b00";
+    var fco = document.getElementById("fruitcompost");
+    var fcoUnlocked = megaLegacyEnergy.gte(10000) || compostStacks > 0;
+    fco.textContent = "Compost: x1.1 MLE/stack (" + compostStacks + "/10)" + (compostStacks >= 10 ? " (MAX)" : (fruitNow < fruitActive[1] ? " (Cooldown)" : ""));
+    fco.disabled = !fcoUnlocked || compostStacks >= 10 || fruitNow < fruitActive[1];
+    fco.style.background = fco.disabled ? "#b03030" : "#8b8b00";
+    var ffe = document.getElementById("fruitferment");
+    var ffeUnlocked = megaLegacyEnergy.gte("1e15") || fruitNow < fruitActive[2];
+    ffe.textContent = "Ferment: x10 MLE, 60s" + (fruitNow < fruitActive[3] ? " (Cooldown)" : "");
+    ffe.disabled = !ffeUnlocked || fruitNow < fruitActive[3];
+    ffe.style.background = ffe.disabled ? "#b03030" : "#8b8b00";
+    var fja = document.getElementById("fruitjam");
+    var fjaUnlocked = megaLegacyEnergy.gte("1e15") || fruitNow < fruitActive[4];
+    fja.textContent = "Jam: -90% MLE, x100 MLE, 60s" + (fruitNow < fruitActive[5] ? " (Cooldown)" : "");
+    fja.disabled = !fjaUnlocked || fruitNow < fruitActive[5];
+    fja.style.background = fja.disabled ? "#b03030" : "#8b8b00";
+    document.getElementById("fruitmaininfo").textContent = "Main Fruits";
+    var fruitNames = ["Apple", "Banana", "Cherry", "Orange", "Grape", "Dragonfruit", "Kiwi", "Coconut"];
+    var fruitEffects = ["x1.1 MLE", "x1.3 MLE", "x1.2 MLE", "x1.4 MLE", "x1.2 MLE", "+1e30 MLE/s", "+1e50 MLE/s", "^1.1 MLE"];
+    for (var fvi = 0; fvi < 8; fvi++) {
+      var fvb = document.getElementById("fruitb" + fvi);
+      var fvcapped = isFinite(fruitCap(fvi)) && fruitLvls[fvi] >= fruitCap(fvi);
+      var fvc = fvcapped ? null : fruitCost(fvi);
+      var fvcapText = isFinite(fruitCap(fvi)) ? " / " + fmt(new ExpantaNum(fruitCap(fvi))) : "";
+      fvb.textContent = fruitNames[fvi] + ": Level " + fruitLvls[fvi] + fvcapText + ", " + fruitEffects[fvi] + "\nCost: " + (fvcapped ? "MAX" : fmt(fvc) + " MLE");
+      if (fvcapped) { fvb.disabled = true; fvb.style.background = "#006400"; }
+      else if (megaLegacyEnergy.gte(fvc)) { fvb.disabled = false; fvb.style.background = "#8b8b00"; }
+      else { fvb.disabled = true; fvb.style.background = "#b03030"; }
+    }
+    document.getElementById("fruitseedinfo").textContent = "Seeds";
+    var fsr = document.getElementById("fruitseedreset");
+    var fsg = fruitSeedGain();
+    fsr.textContent = "Reset: +" + fmt(fsg) + " Seeds";
+    fsr.disabled = fsg.lt(1);
+    fsr.style.background = fsg.lt(1) ? "#b03030" : "#8b8b00";
+    var fpe = document.getElementById("fruitpeach");
+    var fpc = peachCost();
+    fpe.textContent = "Peach: Lv " + peachLvl + "/1M, x10 MLE\nCost: " + (peachLvl >= 1000000 ? "MAX" : fmt(fpc) + " Seeds");
+    if (peachLvl >= 1000000) { fpe.disabled = true; fpe.style.background = "#006400"; }
+    else if (fruitSeeds.gte(fpc)) { fpe.disabled = false; fpe.style.background = "#8b8b00"; }
+    else { fpe.disabled = true; fpe.style.background = "#b03030"; }
+    var fle = document.getElementById("fruitlemon");
+    fle.textContent = "Lemon: x5 Seeds" + (fruitSeedUpgs[0] ? " (BOUGHT)" : "") + "\nCost: 11.5 Seeds";
+    if (fruitSeedUpgs[0]) { fle.disabled = true; fle.style.background = "#006400"; }
+    else if (fruitSeeds.gte(11.5)) { fle.disabled = false; fle.style.background = "#8b8b00"; }
+    else { fle.disabled = true; fle.style.background = "#b03030"; }
+    var fpa = document.getElementById("fruitpear");
+    fpa.textContent = "Pear: x10 MLE, x2 Seeds" + (fruitSeedUpgs[1] ? " (BOUGHT)" : "") + "\nCost: 75 Seeds";
+    if (fruitSeedUpgs[1]) { fpa.disabled = true; fpa.style.background = "#006400"; }
+    else if (fruitSeeds.gte(75)) { fpa.disabled = false; fpa.style.background = "#8b8b00"; }
+    else { fpa.disabled = true; fpa.style.background = "#b03030"; }
+    var fgr = document.getElementById("fruitgrapefruit");
+    fgr.textContent = "Grapefruit: autobuy Main Fruits" + (fruitSeedUpgs[2] ? " (BOUGHT)" : "") + "\nCost: 50 Seeds";
+    if (fruitSeedUpgs[2]) { fgr.disabled = true; fgr.style.background = "#006400"; }
+    else if (fruitSeeds.gte(50)) { fgr.disabled = false; fgr.style.background = "#8b8b00"; }
+    else { fgr.disabled = true; fgr.style.background = "#b03030"; }
+    var fli = document.getElementById("fruitlime");
+    fli.textContent = "Lime: x1e35 MLE" + (fruitSeedUpgs[3] ? " (BOUGHT)" : "") + "\nCost: 10000 Seeds";
+    if (fruitSeedUpgs[3]) { fli.disabled = true; fli.style.background = "#006400"; }
+    else if (fruitSeeds.gte(10000)) { fli.disabled = false; fli.style.background = "#8b8b00"; }
+    else { fli.disabled = true; fli.style.background = "#b03030"; }
+    document.getElementById("fruitendinfo").textContent = "More Fruits";
+    var fpi = document.getElementById("fruitpineapple");
+    fpi.textContent = "Pineapple: x10 MLE" + (fruitOwned[0] ? " (BOUGHT)" : "") + "\nCost: 1e308 MLE";
+    if (fruitOwned[0]) { fpi.disabled = true; fpi.style.background = "#006400"; }
+    else if (megaLegacyEnergy.gte("1e308")) { fpi.disabled = false; fpi.style.background = "#8b8b00"; }
+    else { fpi.disabled = true; fpi.style.background = "#b03030"; }
+    var fendNames = ["Cantaloupe", "Honeydew", "Mango"];
+    var fendIds = ["fruitcantaloupe", "fruithoneydew", "fruitmango"];
+    var fendMult = ["^10", "^100", "x1000"];
+    for (var fei = 0; fei < 3; fei++) {
+      var feb = document.getElementById(fendIds[fei]);
+      var fec = fruitEndThreshold(fei);
+      feb.textContent = fendNames[fei] + ": +" + fruitResets[fei] + "/" + FRUIT_RESET_CAPS[fei] + " resets, " + fendMult[fei] + " MLE\n" + (fruitResets[fei] >= FRUIT_RESET_CAPS[fei] ? "MAX" : "Requires: " + fmt(fec) + " MLE");
+      if (fruitResets[fei] >= FRUIT_RESET_CAPS[fei]) { feb.disabled = true; feb.style.background = "#006400"; }
+      else if (megaLegacyEnergy.gte(fec)) { feb.disabled = false; feb.style.background = "#8b8b00"; }
+      else { feb.disabled = true; feb.style.background = "#b03030"; }
+    }
+    var fwa = document.getElementById("fruitwatermelon");
+    fwa.textContent = "Watermelon: log10(MLE)^0.85 MLE" + (fruitOwned[1] ? " (BOUGHT)" : "") + "\nRequires: " + fmt(WATERMELON_THRESHOLD) + " MLE";
+    if (fruitOwned[1]) { fwa.disabled = true; fwa.style.background = "#006400"; }
+    else if (megaLegacyEnergy.gte(WATERMELON_THRESHOLD)) { fwa.disabled = false; fwa.style.background = "#8b8b00"; }
+    else { fwa.disabled = true; fwa.style.background = "#b03030"; }
   }
 
   if (curTab === "pumpkin") {
@@ -1207,6 +1515,7 @@ if (curTab === "space" && legacyUpgs[3]) {
 document.getElementById("mattab").style.display = elemBought[53] ? "" : "none";
 document.getElementById("uptab").style.display = elemBought[55] ? "" : "none";
 document.getElementById("letab").style.display = matUpgs[2] ? "" : "none";
+  document.getElementById("fruitab").style.display = legacyUpgs[21] ? "" : "none";
 
   requestAnimationFrame(loop);
 }

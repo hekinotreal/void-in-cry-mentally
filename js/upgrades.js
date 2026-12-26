@@ -123,7 +123,7 @@ function buyInfMax() {
   infLvl += k;
   save();
 }
-function inf2MaxLvl() { return new ExpantaNum(1000000); }
+function inf2MaxLvl() { return new ExpantaNum(INF2_MAX_LEVEL); }
 function inf2Cost(lvl) {
   return new ExpantaNum(10).pow(new ExpantaNum(10).pow(new ExpantaNum(149 + lvl)));
 }
@@ -140,11 +140,26 @@ function buyInf2() {
 function ttCost() {
   return new ExpantaNum("1e993").pow(new ExpantaNum(1.4).pow(ttparts));
 }
-function buyTT() {
-  if (atoms.lt(ttCost())) return;
-  atoms = atoms.sub(ttCost());
+function ttPartsMaxed() {
+  if (atoms.gte(TT_PARTS_UNLOCK) && ttparts.gte(TT_PARTS_MAX)) return true;
+  if (!ttparts.add(1).gt(ttparts)) return true;
+  return false;
+}
+function syncTTPartsCap() {
+  if (atoms.gte(TT_PARTS_UNLOCK) && ttparts.lt(TT_PARTS_MAX)) {
+    ttparts = TT_PARTS_MAX;
+    return true;
+  }
+  return false;
+}
+function buyTT(noSave) {
+  if (ttPartsMaxed()) return false;
+  var c = ttCost();
+  if (atoms.lt(c)) return false;
+  atoms = atoms.sub(c);
   ttparts = ttparts.add(1);
-  save();
+  if (noSave !== true) save();
+  return true;
 }
 function buyTime() {
   if (timeBought) return;
